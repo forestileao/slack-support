@@ -1,45 +1,25 @@
-import sp, { SuperPlaneError } from "@superplane/sdk";
+import sp from "@superplane/sdk";
 
 const slackOrigin = "https://YOUR-WORKSPACE.slack.com";
 const channel = "YOUR_SUPPORT_CHANNEL_ID";
 
-function threadFromUrl(value) {
-  if (!URL.canParse(value)) return undefined;
-  const url = new URL(value);
-  if (url.origin !== slackOrigin) return undefined;
-
-  const [section, channelId, permalink, extra] = url.pathname.slice(1).split("/");
-  if (section !== "archives" || channelId !== channel || extra !== undefined) return undefined;
-
-  const match = /^p(\d+)(\d{6})$/.exec(permalink);
-  if (!match) return undefined;
-
-  return { url: url.origin + url.pathname, threadTs: `${match[1]}.${match[2]}` };
-}
-
-async function getArtifact(key) {
-  try {
-    return await sp.artifacts.get({ key });
-  } catch (error) {
-    if (error instanceof SuperPlaneError && error.code === "not_found") return undefined;
-    throw error;
-  }
-}
-
 const task = await sp.tasks.getCurrent();
-const originalThread = threadFromUrl(task?.origin?.url);
+const originalThread = parseSlackThread(task?.origin?.url);
+if (originalThread) await sendOpenPullRequests(originalThread);
 
-if (originalThread) {
-  const recorded = await getArtifact("support-threads");
-  const threads = recorded
-    ? JSON.parse(recorded.body).map(({ url }) => threadFromUrl(url)).filter(Boolean)
-    : [originalThread];
-  const { pull_requests } = await sp.pullRequests.list();
+async function sendOpenPullRequests(originalThread) {
+  const { pull_requests: pullRequests } = await sp.pullRequests.list();
+  const openPullRequests = pullRequests.filter(({ state }) => state === "open");
+  if (openPullRequests.length === 0) return;
 
-  for (const pr of pull_requests.filter(({ state }) => state === "open")) {
+  const { artifacts } = await sp.artifacts.list({ type: "markdown" });
+  const savedKeys = new Set(artifacts.map(({ key }) => key));
+  const threads = savedKeys.has("support-threads") ? await loadReportThreads() : [originalThread];
+
+  for (const pr of openPullRequests) {
     for (const thread of threads) {
-      const key = `slack-pr-${pr.id}-${thread.threadTs}`;
-      if (await getArtifact(key)) continue;
+      const receiptKey = `slack-pr-${pr.id}-${thread.threadTs}`;
+      if (savedKeys.has(receiptKey)) continue;
 
       const reply = await sp.slack.sendThreadReply({
         channel,
@@ -47,11 +27,30 @@ if (originalThread) {
         text: `A fix is ready for review. <${pr.url}|View pull request>`,
       });
       await sp.artifacts.add({
-        key,
+        key: receiptKey,
         type: "markdown",
         title: "Slack PR notification",
         body: `${thread.url}\n${reply.ts}`,
       });
+      savedKeys.add(receiptKey);
     }
   }
+}
+
+async function loadReportThreads() {
+  const { body } = await sp.artifacts.get({ key: "support-threads" });
+  return JSON.parse(body).map(({ url }) => parseSlackThread(url)).filter(Boolean);
+}
+
+function parseSlackThread(permalink) {
+  if (!URL.canParse(permalink)) return undefined;
+  const url = new URL(permalink);
+  if (url.origin !== slackOrigin) return undefined;
+
+  const path = /^\/archives\/([^/]+)\/p(\d+)(\d{6})$/;
+  const match = path.exec(url.pathname);
+  if (!match || match[1] !== channel) return undefined;
+
+  const [, , seconds, microseconds] = match;
+  return { url: url.origin + url.pathname, threadTs: `${seconds}.${microseconds}` };
 }
