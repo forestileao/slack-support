@@ -9,12 +9,12 @@ const timeZones = new Map([
   ["America/Los_Angeles", "Los Angeles"],
 ]);
 
-function renderBuild({ number, branch, status, finishedAt }) {
+function renderBuild({ number, branch, status, finishedAt }, timeZone) {
   return `<tr>
     <th scope="row">#${number}</th>
     <td><code>${branch}</code></td>
     <td><span class="status ${status.toLowerCase()}">${status}</span></td>
-    <td><time datetime="${finishedAt}">${formatBuildTime(finishedAt)}</time></td>
+    <td><time datetime="${finishedAt}">${formatBuildTime(finishedAt, timeZone)}</time></td>
   </tr>`;
 }
 
@@ -50,7 +50,7 @@ function renderDashboard(timeZone) {
           <th scope="col">Status</th>
           <th scope="col">Finished</th>
         </tr></thead>
-        <tbody>${builds.map(renderBuild).join("")}</tbody>
+        <tbody>${builds.map((build) => renderBuild(build, timeZone)).join("")}</tbody>
       </table>
     </div>
   </main>
