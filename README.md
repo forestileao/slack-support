@@ -15,3 +15,9 @@ Run the baseline test in a separate terminal.
 ```sh
 node --test
 ```
+
+## Send the pull request back to Slack
+
+In Factory, connect GitHub and Slack. Create a custom automation in **Verify**. Set the trigger to run on pull request updates. Add a **JavaScript** step and copy [the script](factory/send-pr-to-slack.mjs) into it. Replace the example Slack workspace origin and channel ID with your own.
+
+This step expects a Slack thread permalink as the task origin. The investigation can also save related thread permalinks in the `support-threads` Markdown artifact. Its body is a JSON array of objects with a `url` field. The script saves a receipt on the task after posting each pull request link.
