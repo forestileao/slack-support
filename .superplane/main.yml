@@ -1,0 +1,51 @@
+apiVersion: v2
+kind: Factory
+name: Slack Support
+stages:
+  - id: backlog
+    name: Backlog
+    auto_advance: true
+    automations:
+      - id: backlog
+        name: Backlog
+        uses: '@superplane/task-analysis'
+      - id: investigate-slack-thread
+        name: Investigate Slack thread
+        uses: automations/investigate-slack-thread.yaml
+      - id: create-slack-task
+        name: Slack mentions
+        uses: automations/slack-mentions.yaml
+      - id: slack-support-digest
+        name: Slack support digest
+        uses: automations/slack-support-digest.yaml
+  - id: implement
+    name: Implement
+    run: implement
+    auto_advance: true
+    automations:
+      - id: implement
+        name: Implement
+        uses: '@superplane/implement'
+  - id: verify
+    name: Verify
+    auto_advance: false
+    automations:
+      - id: address-pr-feedback
+        name: Address PR feedback
+        uses: '@superplane/pr-discussion'
+        with:
+          pr_feedback:
+            address_all_bots: true
+      - id: merge-confidence
+        name: Merge confidence
+        uses: '@superplane/merge-confidence'
+      - id: send-pr-to-slack
+        name: Send the PR to Slack
+        uses: automations/send-the-pr-to-slack.yaml
+  - id: done
+    name: Done
+    auto_advance: true
+    automations:
+      - id: pr-closure
+        name: PR Closure
+        uses: '@superplane/pr-closure'
