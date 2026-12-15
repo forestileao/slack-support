@@ -1,0 +1,21 @@
+apiVersion: v2
+kind: Automation
+name: Slack mentions
+timeout: 5m
+agent:
+  skip_repository_checkout: true
+  skip_setup_commands: true
+triggers:
+  - uses: webhook
+    config:
+      webhook_id: "00000000-0000-4000-8000-000000000000"
+steps:
+  - name: Create the Slack investigation task
+    javascript: |
+      import superplane from "@superplane/sdk";
+
+      const { title, description, url: origin } = {{ toJSON(root().data.body) }};
+      if (!title || !origin) throw new Error("The Slack mention needs a title and a thread link");
+
+      const task = await superplane.tasks.create({ title, description, origin });
+      console.log(task.created ? `Created ${task.key}` : `Already open: ${task.key}`);
