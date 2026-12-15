@@ -26,20 +26,20 @@ steps:
       const timestamp = /^\d+\.\d{6}$/;
       const writeJSON = (name, value) => writeFile(file(name), JSON.stringify(value, null, 2));
 
-            let cursor = "";
-            const messages = new Map();
-            const oldest = String(Math.floor(Date.now() / 1000) - 7 * 86400);
-            for (let page = 0; page < 3; page++) {
-              const batch = await sp.slack.getConversationHistory({ channel, oldest, limit: 15, ...(cursor ? { cursor } : {}) });
-              for (const item of batch.messages) {
-                if (!timestamp.test(item.ts) || item.bot_id || item.subtype || (item.thread_ts && item.thread_ts !== item.ts)) continue;
-                if (typeof item.text === "string" && item.text.trim()) messages.set(item.ts, item.text.slice(0, 1500));
-              }
-              cursor = batch.nextCursor;
-              if (!cursor) break;
-            }
-            await writeJSON("support-candidates.json", [...messages].map(([ts, text]) => ({ ts, text })));
-            console.log("Collected " + messages.size + " support threads");
+      let cursor = "";
+      const messages = new Map();
+      const oldest = String(Math.floor(Date.now() / 1000) - 7 * 86400);
+      for (let page = 0; page < 3; page++) {
+        const batch = await sp.slack.getConversationHistory({ channel, oldest, limit: 15, ...(cursor ? { cursor } : {}) });
+        for (const item of batch.messages) {
+          if (!timestamp.test(item.ts) || item.bot_id || item.subtype || (item.thread_ts && item.thread_ts !== item.ts)) continue;
+          if (typeof item.text === "string" && item.text.trim()) messages.set(item.ts, item.text.slice(0, 1500));
+        }
+        cursor = batch.nextCursor;
+        if (!cursor) break;
+      }
+      await writeJSON("support-candidates.json", [...messages].map(([ts, text]) => ({ ts, text })));
+      console.log("Collected " + messages.size + " support threads");
   - name: "Identify recurring problems"
     prompt: |
       Read support-candidates.json in the directory given by SUPERPLANE_TASK_DIR.
@@ -69,29 +69,29 @@ steps:
       }
       const readJSON = async (name) => JSON.parse(await readFile(file(name), "utf8"));
 
-            const candidates = new Set((await readJSON("support-candidates.json")).map((item) => item.ts));
-            const proposed = await readJSON("support-groups.json");
-            if (!Array.isArray(proposed)) throw new Error("Expected an array of support problems");
-            const groups = proposed.filter((group) => typeof group?.title === "string" && Array.isArray(group.threads))
-              .map((group) => ({ title: group.title.trim().slice(0, 100), threads: [...new Set(group.threads)].filter((ts) => candidates.has(ts)).slice(0, 5) }))
-              .filter((group) => group.title && group.threads.length >= 2)
-              .sort((first, second) => second.threads.length - first.threads.length)
-              .slice(0, 3);
-            if (!groups.length) {
-              console.log("No recurring problems in the scan");
-            } else {
-              const rows = [];
-              for (const group of groups) {
-                const refs = [];
-                for (const ts of group.threads) {
-                  const { permalink } = await sp.slack.getMessagePermalink({ channel, ts });
-                  const thread = ref(permalink);
-                  if (thread) refs.push(thread);
-                }
-                if (refs.length >= 2) rows.push("• " + plain(group.title) + " (" + refs.length + " reports) " + refs.map(link).join(" · "));
-              }
-              if (rows.length) {
-                const text = ["*Support patterns*", ...rows, "Mention this app in a linked thread to start an investigation."].join("\n");
-                await sp.slack.sendTextMessage({ channel, text });
-              }
-            }
+      const candidates = new Set((await readJSON("support-candidates.json")).map((item) => item.ts));
+      const proposed = await readJSON("support-groups.json");
+      if (!Array.isArray(proposed)) throw new Error("Expected an array of support problems");
+      const groups = proposed.filter((group) => typeof group?.title === "string" && Array.isArray(group.threads))
+        .map((group) => ({ title: group.title.trim().slice(0, 100), threads: [...new Set(group.threads)].filter((ts) => candidates.has(ts)).slice(0, 5) }))
+        .filter((group) => group.title && group.threads.length >= 2)
+        .sort((first, second) => second.threads.length - first.threads.length)
+        .slice(0, 3);
+      if (!groups.length) {
+        console.log("No recurring problems in the scan");
+      } else {
+        const rows = [];
+        for (const group of groups) {
+          const refs = [];
+          for (const ts of group.threads) {
+            const { permalink } = await sp.slack.getMessagePermalink({ channel, ts });
+            const thread = ref(permalink);
+            if (thread) refs.push(thread);
+          }
+          if (refs.length >= 2) rows.push("• " + plain(group.title) + " (" + refs.length + " reports) " + refs.map(link).join(" · "));
+        }
+        if (rows.length) {
+          const text = ["*Support patterns*", ...rows, "Mention this app in a linked thread to start an investigation."].join("\n");
+          await sp.slack.sendTextMessage({ channel, text });
+        }
+      }
