@@ -1,6 +1,6 @@
-# Side Stage Festival
+# Build Desk
 
-A tiny festival schedule with a seeded date bug for the Slack support demo.
+A small build history dashboard with a seeded time zone bug for the Slack support demo.
 
 Run the app and tests with Node.js 20 or later. The demo uses the Node.js standard library.
 
@@ -8,7 +8,7 @@ Run the app and tests with Node.js 20 or later. The demo uses the Node.js standa
 node demo.mjs
 ```
 
-Open [the festival schedule](http://127.0.0.1:3000). The ticket says Saturday, July 17. The Los Angeles preview puts the show under Friday, July 16. Select **UTC** and it moves back to Saturday. The show should appear under Saturday in both previews.
+Open [the build history](http://127.0.0.1:3000). Build `#42` finished at `21:42` UTC. The **Los Angeles** view still shows `21:42`. Select **UTC** and the displayed time stays the same. The Los Angeles view should show `14:42`.
 
 Run the baseline test in a separate terminal.
 

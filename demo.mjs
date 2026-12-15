@@ -1,37 +1,26 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { scheduleDay, show } from "./schedule.mjs";
+import { builds, formatBuildTime } from "./builds.mjs";
 
 const address = "http://127.0.0.1:3000";
-const styles = await readFile(new URL("./festival.css", import.meta.url));
-const previewZones = new Map([
+const styles = await readFile(new URL("./dashboard.css", import.meta.url));
+const timeZones = new Map([
   ["UTC", "UTC"],
   ["America/Los_Angeles", "Los Angeles"],
 ]);
-const festivalDays = ["2027-07-16", "2027-07-17"];
-const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
-const dateLabel = new Intl.DateTimeFormat("en-US", {
-  month: "long", day: "numeric", timeZone: "UTC",
-});
 
-function renderDay(date, eventDay) {
-  const calendarDate = new Date(date);
-  const event = date === eventDay
-    ? `<div class="event"><strong>${show.name}</strong><span>${show.stage}</span></div>`
-    : '<p class="empty">No shows</p>';
-
-  return `<section class="day" aria-label="${weekday.format(calendarDate)}">
-    <h3>${weekday.format(calendarDate)}</h3>
-    <time datetime="${date}">${dateLabel.format(calendarDate)}</time>
-    ${event}
-  </section>`;
+function renderBuild({ number, branch, status, finishedAt }) {
+  return `<tr>
+    <th scope="row">#${number}</th>
+    <td><code>${branch}</code></td>
+    <td><span class="status ${status.toLowerCase()}">${status}</span></td>
+    <td><time datetime="${finishedAt}">${formatBuildTime(finishedAt)}</time></td>
+  </tr>`;
 }
 
-function renderFestival(timeZone) {
-  const ticketDate = new Date(show.date);
-  const eventDay = scheduleDay(show.date, timeZone);
-  const zoneLinks = [...previewZones].map(([zone, label]) => {
-    const current = zone === timeZone ? ' aria-current="true"' : '';
+function renderDashboard(timeZone) {
+  const zoneLinks = [...timeZones].map(([zone, label]) => {
+    const current = zone === timeZone ? ' aria-current="true"' : "";
     return `<a href="/?timeZone=${encodeURIComponent(zone)}"${current}>${label}</a>`;
   }).join("");
 
@@ -40,28 +29,29 @@ function renderFestival(timeZone) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Side Stage Festival</title>
-  <link rel="stylesheet" href="/festival.css">
+  <title>Build history · Build Desk</title>
+  <link rel="stylesheet" href="/dashboard.css">
 </head>
 <body>
-  <main>
-    <header class="festival-header"><h1>Side Stage<br>Festival</h1></header>
-    <div class="festival-grid">
-      <section class="ticket" aria-labelledby="ticket-title">
-        <h2 id="ticket-title">Your ticket</h2>
-        <div class="ticket-show">
-          <p class="performer">${show.name}</p>
-          <time datetime="${show.date}">${weekday.format(ticketDate)}, ${dateLabel.format(ticketDate)}</time>
-        </div>
-        <p class="ticket-details">${show.stage} <span>Doors at ${show.doors}</span></p>
-      </section>
-      <section class="schedule" aria-labelledby="schedule-title">
-        <header class="schedule-header">
-          <h2 id="schedule-title">Schedule</h2>
-          <nav aria-label="Time zone preview">${zoneLinks}</nav>
-        </header>
-        <div class="days">${festivalDays.map((date) => renderDay(date, eventDay)).join("")}</div>
-      </section>
+  <header class="app-header"><div class="container">Build Desk</div></header>
+  <main class="container">
+    <header class="page-header">
+      <div><h1>Build history</h1><p>api-server</p></div>
+      <div class="zone-picker">
+        <span id="time-zone-label">Time zone</span>
+        <nav aria-labelledby="time-zone-label">${zoneLinks}</nav>
+      </div>
+    </header>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Builds">
+      <table aria-label="Build history for api-server">
+        <thead><tr>
+          <th scope="col">Build</th>
+          <th scope="col">Branch</th>
+          <th scope="col">Status</th>
+          <th scope="col">Finished</th>
+        </tr></thead>
+        <tbody>${builds.map(renderBuild).join("")}</tbody>
+      </table>
     </div>
   </main>
 </body>
@@ -70,7 +60,7 @@ function renderFestival(timeZone) {
 
 createServer((request, response) => {
   const url = new URL(request.url, address);
-  if (url.pathname === "/festival.css") {
+  if (url.pathname === "/dashboard.css") {
     response.writeHead(200, { "Content-Type": "text/css; charset=utf-8" }).end(styles);
     return;
   }
@@ -79,6 +69,6 @@ createServer((request, response) => {
     return;
   }
   const requestedZone = url.searchParams.get("timeZone");
-  const timeZone = previewZones.has(requestedZone) ? requestedZone : "America/Los_Angeles";
-  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(renderFestival(timeZone));
-}).listen(3000, "127.0.0.1", () => console.log(`Side Stage Festival is at ${address}`));
+  const timeZone = timeZones.has(requestedZone) ? requestedZone : "America/Los_Angeles";
+  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(renderDashboard(timeZone));
+}).listen(3000, "127.0.0.1", () => console.log(`Build Desk is at ${address}`));
