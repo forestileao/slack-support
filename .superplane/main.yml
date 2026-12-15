@@ -26,6 +26,13 @@ stages:
       - id: implement
         name: Implement
         uses: '@superplane/implement'
+        with:
+          agent:
+            additional_instructions: |-
+              For a Slack support task with a proposed fix, Start is approval to implement it.
+              Requests to investigate first or keep the checkout read-only apply to Backlog.
+              Read the Support investigation artifact, implement the proposed fix, and add regression coverage.
+              Run the relevant tests and open a pull request for review.
   - id: verify
     name: Verify
     auto_advance: false

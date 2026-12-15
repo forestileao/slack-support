@@ -71,6 +71,7 @@ steps:
       Write support-investigation.json in SUPERPLANE_TASK_DIR. Use JSON fields outcome, summary, and evidence.
       Choose exactly one outcome: answered, fix_proposed, or needs_context.
       Use fix_proposed only when repository evidence supports a specific, verifiable change.
+      If you save a plan for a proposed fix, describe the implementation and regression test to run after Start. Scope read-only restrictions to this investigation run. The approved implementation must open a pull request for review.
       For needs_context, make summary one specific question. Otherwise give a short Slack-ready answer or findings.
       Write evidence as a short Markdown string. Cite repository paths, verification results, and remaining uncertainty.
   - name: "Save findings and reply in Slack"
